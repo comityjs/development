@@ -139,6 +139,14 @@ this ADR. They are recorded because several decisions below depend on them.
   ADR-006 were never created; ADR-023 and ADR-024 were proposals superseded by
   ADR-025. Gaps are not reused. **ADR-038** is therefore the next number.
 
+> **Update (2026-11-28).** These are the facts **as verified during the
+> preparation of this ADR**. One of them has since changed: the
+> "`@comity/logger` package does not exist" fact no longer holds, because the
+> implementation work package authorized after this ADR's acceptance has since
+> added `@comity/logger@0.9.0` to the Community repository. The remaining
+> facts are unchanged. See "Implementation work package status" below; the
+> bullets above are preserved as written.
+
 ## Architectural Constraints
 
 This decision is constrained by existing, already-ratified rules. None is
@@ -788,6 +796,12 @@ local abstraction — the exact fragmentation ADR-028 identifies for queues.
 
 **Migration.** None. The package does not exist; no existing contract, package,
 or consumer is modified by this decision.
+
+> **Update (2026-11-28).** This records the position **at acceptance**. The
+> package now exists — added by the separately authorized implementation work
+> package — and **no migration was required**: the implementation added a new
+> Core Module and modified no existing contract, package, or consumer. The
+> text above is preserved as written.
 
 ## Acceptance status and remaining questions
 

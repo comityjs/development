@@ -10,6 +10,7 @@
 >   authoritative cancellation and expiry resolution sequences. Status and every other decision of this ADR are unchanged (rules C-1 to C-10, P5, A1 to A4 and W-1 to W-7 included).
 > - **Amended by decision OD-F21 (notification identity, AMD-ID), recorded and accepted 2026-11-21 on the instruction of the user** (see "Amendment records" below). §3, §4, §7 and §8b separate the application-assigned delivery identity, the optional provider event identity and the logical occurrence. Status and every other decision of this ADR are unchanged.
 > - **Amended by decision OD-F13 (notification representation and verification boundary, AMD-SIG), recorded and accepted 2026-11-21 on the instruction of the user** (see "Amendment records" below). §2, §3, §7 and §8b add the `other` notification `subject`, the responsibilities of `verify` and the inbox processing rules. Status and every other decision of this ADR are unchanged.
+> - **Amended by decision AMD-EXP (configured pending expiry and the C-11 reformulation), recorded 2026-11-28 on the instruction of the user, who reported its formal acceptance by the competent authority** (see "Amendment records" below). §5 adds the optional `pendingExpiry` capability and extends rule C-11; §6 adds the pending-expiry resolution bullet; §10 adds a production gate for Capture. `incompleteResolution` is unchanged. Status and every other decision of this ADR are unchanged.
 
 **Status:** Accepted
 
@@ -314,6 +315,18 @@ export interface PaymentCapabilities {
     | false                                                         // no mechanism declared
     | { readonly kind: "cancel" }                                   // a cancellation path can authoritatively resolve it (cancel.incomplete)
     | { readonly kind: "expiry"; readonly maxSeconds: number };     // documented provider deadline; lookup then exposes the terminal state
+  /**
+   * A merchant-configured expiry of an UNPAID order (AMD-EXP). Optional; absent means not declared. It is NOT an incomplete-resolution
+   * mechanism and NOT a terminal guarantee: it carries no maximum and no deadline.
+   */
+  readonly pendingExpiry?: {
+    readonly configuredSeconds: number;                             // sent on every applicable creation; a merchant-set minimum
+    readonly startsAt: "order_creation";
+    readonly immutable: true;
+    readonly appliesTo: "unpaid_pending";
+    readonly processing: "not_expired";                             // a payment already `processing` is not expired by it
+    readonly transition: "asynchronous";                            // no published maximum delay
+  };
   readonly idempotencyRetentionSeconds: number;                     // ADR-030; > 0
 }
 
@@ -348,7 +361,7 @@ the validator, whereas **C-10 is not static** (and C-11 is static but must be su
 | C-8 | `idempotencyRetentionSeconds > 0` | ADR-030: a provider without native idempotency cannot implement `PaymentProvider` |
 | C-9 | `customerActions` ⊆ `PaymentAction["kind"]` | Closed union |
 | C-10 | A `PaymentOperationOutcome` with status `pending` carries `operationId`, and every `operation` notification carries `operationId` (conformance rule, checked by the adapter conformance suite) | Without an identity an operation can neither be looked up nor correlated |
-| C-11 | `asynchronousInitiation ⇒ incompleteResolution ≠ false`. `incompleteResolution.kind = "cancel"` ⇒ `cancel.incomplete` is true. `kind = "expiry"` ⇒ `maxSeconds` is a finite number > 0, equal to the provider's **documented** terminal-expiry deadline (never an application-selected timeout or an estimate) | An asynchronous initiation can be abandoned; without a declared authoritative resolution path an attempt can stay unresolved indefinitely and block P5 (OD-F10) |
+| C-11 | `asynchronousInitiation ⇒ (incompleteResolution ≠ false ∨ pendingExpiry declared)`. `incompleteResolution.kind = "cancel"` ⇒ `cancel.incomplete` is true. `kind = "expiry"` ⇒ `maxSeconds` is a finite number > 0, equal to the provider's **documented** terminal-expiry deadline (never an application-selected timeout or an estimate). `pendingExpiry` declared ⇒ `configuredSeconds` is a finite integer > 0 (within the provider's documented accepted range, which the adapter that sends the value checks), `startsAt = "order_creation"`, `immutable = true`, `appliesTo = "unpaid_pending"`, `processing = "not_expired"`, `transition = "asynchronous"`, and **no other member** (a maximum delay or deadline cannot be declared and is rejected, never ignored). `pendingExpiry` is not declared together with `incompleteResolution.kind = "expiry"`: a provider that documents a terminal deadline declares that deadline. **`pendingExpiry` is never an incomplete-resolution mechanism**: it does not establish that an attempt is resolved, that an order has become `failed`, financial finality, that no out-of-band financial effect can occur, or a time bound for reconciliation | An asynchronous initiation can be abandoned. The binding must declare either an authoritative resolution path or what the provider does and does not guarantee about expiring an unpaid order. Without either, an attempt can stay unresolved indefinitely and block P5 (OD-F10) with no declared basis. A pending expiry gives a configured expiry of an unpaid order and nothing more: the attempt can remain unresolved indefinitely and stays open under P5 until authoritative evidence or attributed manual reconciliation resolves it |
 
 **Enforcement classification (clarification; no rule is changed).** Static validation proves that a binding is *declared* consistently; it cannot prove that an adapter *behaves* as
 declared. Each requirement is therefore classified separately:
@@ -357,7 +370,7 @@ declared. Each requirement is therefore classified separately:
 |---|---|---|---|
 | C-1 to C-9 | **Yes**: descriptor and port presence only | The declared behaviour is real (for example a declared `statusLookup` actually answers; a declared `refund.partial` accepts a partial refund) | The adapter does not exceed its declaration; an undeclared option is `invalid_request`, cause `unsupported` ("Request-time detection") |
 | C-8 | `idempotencyRetentionSeconds > 0` | Not testable without waiting out the window; the value is the adapter's **documented** claim, verified against the PSP at selection | Callers rely on it only within the window (ADR-030 §4) |
-| C-11 | **Yes**: structural validity of the declaration | The declared mechanism behaves as declared (below) | Resolution only from authoritative evidence (§6) |
+| C-11 | **Yes**: structural validity of the declaration, including every `pendingExpiry` invariant and the rejection of any maximum | The declared mechanism behaves as declared (below); for `pendingExpiry`, every applicable creation carries `configuredSeconds`, no path modifies it after creation, a `processing` observation stays non-terminal and elapsed time resolves nothing | Resolution only from authoritative evidence (§6) |
 | **C-10** | **No.** The validator sees no results or notifications | **Yes, mandatory**: observable result and notification shape (below) | **Yes**: every real `pending` operation result and `operation` notification must satisfy it. A violation is an adapter defect, not a configuration error |
 
 **C-10 conformance tests** (observable behaviour only, through the public ports, using recorded or faked provider responses so that no test depends on elapsed wall-clock time):
@@ -377,6 +390,9 @@ process (no evidence registry or verification framework is introduced). Required
 - **Expiry:** the meaning and starting point of the deadline; that after it the payment cannot complete or produce a financial effect; that lookup (`retrieve`) exposes the corresponding terminal
   state; and the conditions and exceptions that apply.
 - **Cancel:** that a successful cancellation outcome (a `succeeded` cancel operation, or lookup showing `cancelled`) is authoritative and prevents subsequent payment completion or financial effect.
+- **Pending expiry (`pendingExpiry`, AMD-EXP):** the creation parameter's documented meaning, accepted range, start point (order creation) and immutability; that it applies only to an unpaid order in the provider's `pending` state; that the transition is asynchronous and whether any maximum delay is published (a published maximum is not declared in `pendingExpiry`); that a payment already `processing` is not expired and may complete afterwards; that the provider's `failed` is terminal at its order-state level, with the provider's own qualifications; and that an authoritative lookup exposes the state. Each item records the provider's own classification (guaranteed, best-effort or undefined) and its provenance, and none is upgraded. This evidence does not establish a bounded terminal deadline and does not establish financial finality.
+
+**Declaration compliance, resolution and Capture are three facts (AMD-EXP, normative).** (1) *Declaration compliance*: the binding satisfies C-11, by `incompleteResolution ≠ false` or by a valid `pendingExpiry`. (2) *Resolution*: an attempt is resolved only by authoritative evidence (§6); a `pendingExpiry` declaration is never that evidence. (3) *Capture authorization*: compliance with C-11 is necessary and never sufficient. A `pendingExpiry` declaration MAY satisfy the declaration requirement of C-11 for development and controlled sandbox testing, under that environment's own explicit authorization and evidence requirements. It MUST NOT, alone or together with any evidence entry or sandbox result, authorize Capture in production, and it MUST NOT be treated as establishing incomplete-payment resolution. Production Capture requires its own explicit authorization and the applicable reviewed evidence (§10).
 
 **Why asynchronous operations need a reliable completion mechanism.** Looking up only the payment state answers "has the effect happened?", and only while no
 other operation is in flight. A pending capture and a failed capture both leave the payment `authorized`. A failed capture followed by a later successful
@@ -476,6 +492,7 @@ Order is cancelled, or a notification has not arrived. Elapsed time only determi
 - **Cancellation-based binding (`kind: "cancel"`).** A cancellation request alone is insufficient. A `succeeded` cancel operation result, or an authoritative lookup showing `cancelled`, may resolve the
   attempt under the existing cancellation contract. A pending, failed, incomplete or unknown cancellation result does not establish terminal cancellation; asynchronous cancellation keeps its
   `retrieveOperation` requirement (C-4).
+- **Pending-expiry binding (`pendingExpiry`).** (1) The configured period elapses; this decides only that the application MAY begin reconciliation. (2) The application performs an authoritative payment lookup through the existing `retrieve`. (3) The adapter maps the provider's response to a payment state (§2 rule 6). (4) **Only a terminal state** (`failed`, `cancelled`, or a settled success) resolves the attempt; a lookup reporting `pending`, `requires_action` or a provider `processing` state leaves it **unresolved**, and a failed, missing, timed-out or inconclusive lookup never resolves it. (5) A payment observed `processing` after the configured period is **not expired** by this mechanism and may still complete. (6) The attempt may remain unresolved indefinitely; P5 keeps blocking new attempts. (7) No automatic resend, replay, cancel or new attempt follows from reaching the configured period. Manual reconciliation must be attributed and supported by recorded evidence, with authoritative lookup the preferred evidence; an administrative closure is distinguishable from resolution and from financial finality and never implies that no financial effect occurred.
 - **Notification-only resolution is not guaranteed**: notifications can be missed (§7), so they never replace lookup or cancellation evidence.
 - **Fallback.** An attempt that cannot otherwise be resolved stays unresolved, and is handled by an alert and attributed manual reconciliation (above). No new state or error reason is used.
 
@@ -927,6 +944,7 @@ Nothing in this ADR is implemented by being Proposed or even Accepted.
 | **C3 (ADR-030)** accepted and implemented | Any production `initiate` |
 | **C4 (ADR-031)** accepted and implemented | Refund execution, `Order.recordReversal`, and retail general availability (Commerce limitation L-7: do not work around) |
 | PSP verification of W-1 to W-4 and native idempotency retention | Choosing direct processing over an inbox; any production use |
+| **Production Capture authorization (AMD-EXP)** | Capture in production for any binding. It is a separate authorization that is **not** given by this ADR, by C-11 compliance (including a `pendingExpiry` declaration), by an evidence entry, or by a passing sandbox result |
 
 Acceptance of this ADR together with ADR-030 and ADR-031 is required **before implementation** of any Payment contract change. The gates above apply
 separately **before production use**.
@@ -1003,7 +1021,7 @@ This ADR is consistent with, and assumes, three corrections tracked as follow-up
 5. **Deferred capabilities:** manual capture beyond a single full capture, partial or multiple captures, lookup by reference, embedded client-SDK actions,
    normalized decline and refund failure reasons, disputes and chargebacks, saved methods, recurring and merchant-initiated payments, multi-provider routing.
 
-## Amendment records (AMD-ID and AMD-SIG)
+## Amendment records (AMD-ID, AMD-SIG and AMD-EXP)
 
 The two amendments follow the ADR-032 Amendment 4 pattern: the Proposed text is recorded first, and each amendment has its own acceptance record. The Proposed text was recorded in the working tree of Development on 2026-11-21. Neither amendment changes the status of this ADR (**Accepted**). ADR-030 is unchanged.
 
@@ -1018,6 +1036,25 @@ The two amendments follow the ADR-032 Amendment 4 pattern: the Proposed text is 
 
 - **Proposal record (2026-11-21).** Decision OD-F13 realization: an amendment adding the `other` notification `subject`, the responsibilities of `verify` (VR-1 to VR-10) and the inbox processing rules (PR-1 to PR-12) is proposed. Text: §2 rule 3, §3 (`PaymentNotificationSubject`, `subject?`, the bullets on `other`, `subject`, `reference`, `providerEventType` and the raw payload), §7 (verification boundary; PR-1 to PR-12) and §8b (rule 6, strategy C).
 - **Acceptance record (2026-11-21).** AMD-SIG is accepted, as written above. This acceptance covers AMD-SIG only. It does **not** accept AMD-ID, authorize implementation or a work package, approve any Commerce activity, approve a release scope or authorize release execution.
+
+### AMD-EXP: configured pending expiry and the C-11 reformulation
+
+- **Proposal record.** The working text is `commerce/examples/payment-attempts/docs/amd-idem/adr-amendment-c11-reformulation.md`, as reconciled with the current Community contract and this ADR: the optional `pendingExpiry` capability is separate from `incompleteResolution` (the proposal's union variant is not adopted), `maxSeconds` keeps only its existing meaning, and AMD-EXP is one definition (no CONFIG and OBSERVE split). Text: §5 (descriptor, C-11, enforcement, required evidence, and the three-facts paragraph), §6 (pending-expiry resolution bullet) and §10 (production Capture gate).
+- **Acceptance record (recorded 2026-11-28).** The user reported that the competent authority formally accepts this ADR's amendment, and instructed that it be recorded as a formal acceptance and not as a technical preference. It is recorded here on that instruction. **Reported source:** the user, in the working session of 2026-11-28. **Not supplied, and not invented:** the name or role of the accepting authority, the acceptance date, a meeting reference, a signature and a decision identifier. The decision identifier is therefore not assigned. The attribution basis is the same as for AMD-ID and AMD-SIG: recorded on the user's instruction, not as signed by a named owner.
+- **What this acceptance is, and is not.** It accepts the amendment text above and nothing else. It is separate from: (a) *authorization to implement the work package*, which the user reported separately as given by the Architecture Owner; (b) the *Community contract change*, which the user reported as authorized by the Community maintainers; (c) *Commerce-specific approvals and decisions* (the expiry duration, the evidence registry entry, any adapter configuration), none of which this record gives; (d) *sandbox testing permission*, reported separately and bounded by its own evidence requirements; and (e) *Production Capture authorization*, which is **not** given and is a separate gate (§10). The acceptance does not change this ADR's status (**Accepted**) or any other decision.
+- **Publication of the amended contract (recorded 2026-11-28; a fact, not an authorization).** The amended Community contract has since been **published** as `@comity/payment@0.12.0` (npm `latest`, published 2026-11-28T08:23:25Z; the published artifact was read directly and carries the exported `PaymentPendingExpiry` type, the optional `PaymentCapabilities.pendingExpiry` and the validator's C-11 clause). Publication is a separate act from this acceptance, is recorded by the Community release, and is **not** an acceptance of anything further: it authorizes no Commerce decision (the expiry duration, the evidence registry entry), no Sandbox Capture and no Production Capture. §5, §6 and §10 of this ADR are unchanged by the publication.
+
+### AMD-EXP: pending-expiry duration and configuration (recorded 2026-11-28)
+
+- **Approved default, as reported.** The user reported the approval of a default `pendingExpiry.configuredSeconds` of **30 minutes (1800 seconds)** for the Revolut adapter in Commerce. The approving authority's name and role, and the date of the approval, were not supplied and are not invented. This is a Commerce configuration decision; it is not a change to the contract, which carries no default, and it applies to no other provider.
+- **Configurable, with explicit precedence.** The default applies only when no duration is configured. An explicitly configured value always takes precedence, and an invalid value is rejected, never replaced by the default. The documented configurations are guidance, not a closed list: **15 minutes** (flash sales and scarce inventory), **30 minutes** (the default), **60 minutes** (B2B or higher-value purchases) and **120 minutes** (longer authorization workflows). Any whole number of minutes within the provider's documented range is accepted; for Revolut Merchant API `2026-09-22` that range is `PT1M` to `PT720H`, represented in the request as an ISO 8601 duration (`expire_pending_after`).
+- **Five concepts, never conflated (normative).**
+  1. **The configured threshold** is the merchant-set value sent when the order is created. It is a minimum. It is not a deadline, and it is not `maxSeconds`, which keeps only its meaning as a provider's documented terminal-expiry deadline and is never an application timeout or a pending-expiry duration.
+  2. **The provider's transition** (`pending` to `failed`) happens after the threshold, asynchronously and on a best-effort basis, with no published maximum delay. A payment already in `processing` is not expired by it.
+  3. **Authoritative state observation** is the provider's order lookup. Only an observation of a terminal state resolves an attempt (§6). Elapsed time, a missing notification and the threshold never do.
+  4. **Financial finality** is not established by the threshold, by the transition or by an observed `failed`, beyond that state's meaning at the provider's order-state level and the provider's own qualifications.
+  5. **Capture authorization** is not established by any of the above. The default, and any configured duration, satisfy at most the C-11 declaration requirement (§5), never incomplete-payment resolution and never Production Capture (§10).
+- **Governance.** This record fixes a configuration default. It is not an acceptance of anything else, authorizes no Sandbox run, and does not authorize Production Capture.
 
 ### Notes on the text
 

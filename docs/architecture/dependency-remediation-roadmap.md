@@ -122,6 +122,15 @@ ADRs it references.** Each work package below needs its own implementation task 
 > *successful* upload because the release script waited 60 s for the published version to appear in the registry
 > (`ERR_PNPM_PUBLISH_AVAILABILITY_TIMEOUT`); recovery was forward-only — no version was republished — and the script now uses pnpm's
 > documented default wait of 0 (PR #19).
+>
+> **Update — work package outside this programme (2026-11-28).** A work package **outside** the dependency-remediation programme
+> was **authorized by the architecture owner**, executed, and **closed**: the implementation of the contract-only Core Module
+> `@comity/logger@0.9.0` in the **Community** repository, per **ADR-038** (`Accepted`). It is **not** one of the identifiers in §2
+> and **no identifier was supplied or invented**; it is recorded in ADR-038 §"Implementation work package status" and in the B10
+> model of `docs/standards/reviews/dependency-policy-decision-resolution.md`. This supersedes the "no other implementation work
+> package is `AUTHORIZED` or `STARTED`" statements **as they apply after 2026-11-05**, and changes nothing in this roadmap's
+> programme, its decisions, or its closures. **No publication, release, deployment, or registry operation** occurred for that
+> package.
 
 ## 1. Decisions and where they are recorded
 
@@ -390,6 +399,9 @@ B maintainer governance, C implementation, D deferred) with its authority and la
    approved and release execution authorized on 2026-11-05; it is `COMPLETED`, verified and `RELEASED`
    (`@comity-dev/validate@0.4.0`, `@comity-dev/cli@0.2.5`), and its **enforcement** is ACTIVE in both repositories since 2026-11-05 (§4.1). WP-B is
    `COMPLETED` and formally ratified (2026-11-05). See the decision-resolution record's "B10 responsibility model".
+   *(The "no other implementation work package is `AUTHORIZED` or `STARTED`" clause is the 2026-11-05 position and is preserved as
+   written; it is **superseded from 2026-11-28** by the `@comity/logger` implementation work package — outside this programme, now
+   `AUTHORIZED`, `COMPLETED`, and closed, with **no** release authorization.)*
 8. **pnpm 12.16.1 toolchain migration (WP-E)** — recorded in §2 as a **separate coordinated activity** across all three repositories.
    pnpm 12.16.1 is confirmed as the intended version and all three repositories must eventually be migrated. **Status: NOT AUTHORIZED,
    NOT STARTED.** It requires its own scoped work package and explicit authorisation under B10. **Nothing was migrated by this document**,

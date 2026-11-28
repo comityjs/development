@@ -15,6 +15,8 @@
 > **Still outstanding:** **B7** (whether WP-B shares WP-A2's release train), **B8(b)** (Commerce repository, namespace,
 > `repository.type` — freeze #1–#3), **B9's** `07 §4` **manifest-sketch** change control, the ADR-034 **semver class**, and **B10
 > authorisation for every other work package** (WP-C1 and WP-C2 completed 2026-11-05; WP-C3 remains unauthorized).
+> *(The 2026-11-04 position; superseded for the `@comity/logger` implementation work package on 2026-11-28 — see the update
+> below.)*
 > **Update — final governance consolidation and implementation handoff (2026-11-04).** WP-B evidence is **VERIFIED COMPLETE** on
 > all 54 published tarballs / 123 subpaths at Node 24.19.0 and 24.0.0; the releases are **PUBLISHED**. Formal WP-B completion
 > ratification and the release semver class remain **PENDING OWNER APPROVAL** *(superseded 2026-11-05: WP-B `COMPLETED — FORMALLY
@@ -117,6 +119,16 @@
 > forward-only — nothing was republished — and the release script now uses pnpm's default wait of 0 (`fix/release-publish-wait`, PR #19).
 > **Evidence record:** `dependency-policy-independent-review.md` (IR-nn, unchanged) and `dependency-policy-maintainer-review.md`
 > (original findings preserved; a post-resolution note at its top marks superseded statements).
+>
+> **Update — `@comity/logger` implementation work package (2026-11-28).** A work package **outside** the dependency-remediation
+> programme was **authorized by the architecture owner**, executed, and **closed**: the implementation of the contract-only Core
+> Module `@comity/logger@0.9.0` in the **Community** repository, per **ADR-038** (`Accepted`). The full record — authorization,
+> status transitions, implementation and validation evidence, closure, and the outstanding items — is in ADR-038 §"Implementation
+> work package status", and the authorisation and completion entries are recorded in the B10 model below. **This work package is
+> not one of the dependency-remediation identifiers** (`WP-0`, `WP-A*`, `WP-B`, `WP-C*`, `WP-D*`, `WP-DOC`, `WP-E`); it is
+> identified by its subject and **no identifier was supplied or invented**. This update supersedes the "no other implementation
+> work package is `AUTHORIZED` or `STARTED`" statements **as they apply after 2026-11-05**; it changes no historical decision,
+> approval, or closure recorded above, and it authorizes no publication, release, deployment, or registry operation.
 
 ## 1. Approved decisions and rationale
 
@@ -346,6 +358,43 @@ ADR-035 D-03 stage 2 (`packed-surface`, design §12, rules `ARCH-PACK-001…006`
 prerequisites are **all satisfied** as of 2026-11-05 (WP-A1 and WP-A4 implemented, stage 2 reporting 0 findings in both
 repositories; WP-B formally ratified) and the architecture and release owners **activated enforcement on 2026-11-05** — see §6.1.
 
+**Recorded work-package authorisation — `@comity/logger` implementation (2026-11-28).** The architecture owner **AUTHORIZED** the
+implementation of the contract-only Core Module `@comity/logger` in the **Community** repository under B10 on **2026-11-28**. The
+authorisation source is an **explicit confirmation by the architecture owner in the current project conversation**, reported by
+the requester. **Scope: the `@comity/logger` implementation in Community only**, as defined by ADR-038 (`Accepted`): a
+contract-only package exposing exactly the four public symbols `LogLevel`, `LogFields`, `LogRecord`, and `Logger`, with no runtime
+implementation, no runtime or peer dependency, and no dependency on any other Comity package. **Not authorised by this record:**
+the Pino adapter (`@comity/logger-pino`), publication, release, deployment, registry operations, the adoption of the contract by
+any other package, any standards change, and any other work package. This paragraph and ADR-038 §"Implementation work package
+status" are the authorisation record; **no separate register is created** and no work-package identifier is assigned or invented.
+
+**Recorded work-package completion — `@comity/logger` implementation (2026-11-28).** The work package reached **`COMPLETED` on
+2026-11-28**. The B10 authorization above remains the authority; this completion record adds evidence and does not expand it. The
+implementation is present in the Community working tree on branch `feature/logger`, **staged but not committed and not merged**;
+the Community `HEAD` is unchanged from the pre-implementation commit, and no pull request, merge, tag, or release exists for this
+package. Implementation evidence: `@comity/logger` at version `0.9.0` with `comity.layer: "core"`; exactly four public symbols
+exported as types only, with an emitted `dist/index.js` of `export {};` and declarations reproducing ADR-038 D2 verbatim; no
+`dependencies`, no `peerDependencies`, and no Comity, logging-library, or OpenTelemetry dependency; package documentation covering
+the D3–D7 semantics, the D8 exclusions, and the best-effort and `child()`-fallback obligations; focused public-surface and
+type-level conformance tests; and a `minor` changeset that is **present but unconsumed**. Validation re-verified for this record
+against the current Community state: `pnpm build` (in `packages/logger`) — pass; `pnpm exec vitest run` (in `packages/logger`) —
+**2 files, 20 tests passed**, `Type Errors no errors`. The full Community suite (`pnpm build`, `pnpm type-check`, `pnpm test` —
+229 files, 2,515 tests passed, 32 skipped; `pnpm validate`; `pnpm validate:packed-surface`; `pnpm exec eslint packages/`; both
+normalization checks; `pnpm exec prettier --check .`) is **cited from the work package's final technical report**, not re-run for
+this record.
+
+**Recorded work-package closure — `@comity/logger` implementation (2026-11-28).** The work package is **closed**. Closure records
+that the authorized implementation was executed, verified, and recorded, and that no further action on this work package is open.
+It has **no** further effect on the framework. **Closure implies neither release readiness nor release authorization:** ADR
+acceptance, work-package authorization, implementation completion, work-package closure, and release readiness/authorization are
+five distinct states. **No release-owner scope approval, no release-execution authorization, no Changesets version run, no tag, no
+publication, no deployment, and no registry operation has occurred for this package**; the `minor` changeset is unconsumed and the
+package is **not release-ready**. Outstanding items, none of which is reopened, expanded, or authorized by this closure:
+`@comity/logger-pino` is **not implemented** and requires its own work package and authorization; the package is **not yet
+consumed by another package**; and future Technology Adapters must comply with ADR-038, including its best-effort and
+`child()`-fallback obligations. **Not supplied, and not invented:** individual approver names, a decision identifier, a meeting
+reference, a signature, or any additional sign-off.
+
 As at this record, **WP-0, WP-B, WP-C1, WP-C2 and WP-C3 are `COMPLETED`, and WP-A1 and WP-A4 are `AUTHORIZED` (B10, 2026-11-05),
 implemented and `RELEASED`, and stage-2 enforcement is ACTIVE in both repositories; no other implementation work package is `AUTHORIZED` or
 `STARTED`**: B6 **approved** the WP-A2
@@ -353,6 +402,9 @@ implemented and `RELEASED`, and stage-2 enforcement is ACTIVE in both repositori
 **confirmed** a *sequencing prerequisite* without authorising WP-B; B8 **authorised** *policy adoption* without authorising Commerce
 implementation; B9 **authorised** a *narrow documentation change*, which was executed. WP-B is **`COMPLETED — FORMALLY RATIFIED`
 (2026-11-05)**: implementation and releases verified, its semver class confirmed as `patch` and B7 closed. WP-C4 remains unauthorized.
+*(The "no other implementation work package is `AUTHORIZED` or `STARTED`" clause above is the 2026-11-05 position and is preserved
+as written; it is **superseded from 2026-11-28** by the `@comity/logger` implementation work package recorded above — a work
+package outside this programme, now `AUTHORIZED`, `COMPLETED`, and closed, with **no** release authorization.)*
 
 ### C. Implementation decision (within the approved architecture, during the work package)
 
